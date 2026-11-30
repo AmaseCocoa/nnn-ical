@@ -1,4 +1,4 @@
-import type { CardData, DailySchedule, ScheduleItem } from 'shared'
+import type { CardData, DailySchedule, ScheduleItem } from './types.js'
 
 export function extractScheduleCards(target?: Document | Element): CardData[] {
     const rootElement = target ?? (typeof document !== 'undefined' ? document : null);

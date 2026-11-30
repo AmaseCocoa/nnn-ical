@@ -33,14 +33,15 @@
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
-    "cheerio": "^1.2.0",
     "hono": "^4.13.23",
+    "jsdom": "^30.0.1",
     "node-cron": "^4.6.0",
     "puppeteer": "^25.19.0",
     "shared": "workspace:*",
     "valibot": "^1.5.0"
   },
   "devDependencies": {
+    "@types/jsdom": "^30.0.0",
     "@types/node": "^26.6.5",
     "@types/node-cron": "^3.0.11",
     "bumpp": "^12.3.0",

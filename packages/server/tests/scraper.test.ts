@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test, vi } from "vitest";
+import { listSchoolingUrls } from "../src/secure/list-urls";
 import { fetchSchoolingData } from "../src/secure/scraper";
 import { SchoolingStore } from "../src/store";
 
@@ -16,6 +17,29 @@ function card(venue: string, rows: [string, string][], date = "2026/11/30") {
       </table>
     </section>`;
 }
+
+test("年度とオリジンで詳細URLを絞り込み、テンプレートのリンクは除く", () => {
+  const html = `<main id="main">
+    <div class="d-grid gap-4 pb-4">
+      <div class="row"><h2>2026年度</h2></div>
+      <a href="/mypage/schooling/detail?entryId=1">昨年度</a>
+    </div>
+    <div class="d-grid gap-4 pb-4">
+      <div class="row"><div><h4><template>2026年度</template>2027年度</h4></div></div>
+      <a href="./detail?entryId=2#one">詳細</a>
+      <a href="./detail?entryId=2#two">同じ詳細</a>
+      <template><a href="./detail?entryId=3">未表示</a></template>
+      <a href="./detail?entryId=invalid">無効なID</a>
+      <a href="https://example.test/mypage/schooling/detail?entryId=4">別オリジン</a>
+    </div>
+  </main>`;
+  const pageUrl = "https://s-secure.nnn.ed.jp/mypage/schooling/top";
+  const aprilInTokyo = new Date("2027-03-31T15:00:00Z");
+
+  expect(listSchoolingUrls(html, pageUrl, aprilInTokyo)).toEqual([
+    "https://s-secure.nnn.ed.jp/mypage/schooling/detail?entryId=2",
+  ]);
+});
 
 test("複数の詳細ページから同じUIDの授業を除く", async () => {
   const top = `

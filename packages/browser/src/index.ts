@@ -1,5 +1,4 @@
-import { extractScheduleCards } from "./extract.js";
-import { toIcs } from "shared";
+import { extractScheduleCards, toIcs } from "shared";
 
 (async function () {
   "use strict";
