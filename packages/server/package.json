@@ -29,6 +29,7 @@
     "prepublishOnly": "pnpm run build"
   },
   "dependencies": {
+    "@hono/node-server": "^2.1.11",
     "cheerio": "^1.2.0",
     "hono": "^4.13.23",
     "node-cron": "^4.6.0",
