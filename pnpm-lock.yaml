@@ -165,6 +165,10 @@ settings:
 importers:
 
   packages/browser:
+    dependencies:
+      shared:
+        specifier: workspace:*
+        version: link:../shared
     devDependencies:
       '@types/jsdom':
         specifier: ^30.0.0

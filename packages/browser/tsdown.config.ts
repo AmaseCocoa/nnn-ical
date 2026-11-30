@@ -20,6 +20,13 @@ const banner = `// ==UserScript==
 `
 
 export default defineConfig({
+  platform: 'browser',
+  target: 'baseline-widely-available',
+
+  deps: {
+    alwaysBundle: ['shared'],
+  },
+
   entry: ['./src/index.ts'],
   outDir: './dist',
   format: 'iife',
