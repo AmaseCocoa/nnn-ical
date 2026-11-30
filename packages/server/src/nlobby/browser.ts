@@ -3,8 +3,8 @@ import puppeteer from "puppeteer";
 export async function getEESID(data: {
     school: string,
     nextAuthSession: string
-}) {
-  const browser = await puppeteer.launch({ headless: true });
+}): Promise<{ eesid: string; expires: Temporal.ZonedDateTime | null }> {
+  await using browser = await puppeteer.launch({ headless: true });
   const page = await browser.newPage();
 
   const initialCookies = [
@@ -21,7 +21,7 @@ export async function getEESID(data: {
   await browser.setCookie(...initialCookies);
 
   let eesid = '';
-  let expiresTemporal = null;
+  let expiresTemporal: Temporal.ZonedDateTime | null = null;
 
   page.on('response', (response) => {
     const url = response.url();
@@ -52,8 +52,6 @@ export async function getEESID(data: {
   await page.goto(`https://${data.school}-secure.nnn.ed.jp/mypage/schooling/top`, {
     waitUntil: 'networkidle2',
   });
-
-  await browser.close();
 
   return {
     eesid: eesid,

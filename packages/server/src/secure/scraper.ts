@@ -1,115 +1,100 @@
-import type { Config } from "../config";
-import type { CardData } from "shared"
-import { listSchoolingUrls } from "./list-urls"
-import { parseScheduleCards } from "./parse"
+import type { School } from "../config";
+import type { CardData } from "shared";
+import type { SchoolingStore } from "../store";
+import { listSchoolingUrls } from "./list-urls";
+import { parseScheduleCards } from "./parse";
 import { generateUid } from "../../../shared/src/ical";
 
-type BaseFetchDetail = {
-    url: string
-    success: boolean
+type SecureConfig = { school: School; eesid: string };
+type FetchDetail =
+  | { url: string; success: true; data: string }
+  | { url: string; success: false; data: { status: number } };
+
+export class SchoolingRequestError extends Error {
+  constructor(readonly status: number) {
+    super(`スクーリング一覧を取得できませんでした (HTTP ${status})`);
+  }
+
+  get authenticationFailed() {
+    return this.status === 401 || this.status === 403;
+  }
 }
 
-interface FetchSuccessDetail extends BaseFetchDetail {
-    success: true
-    data: string
-}
+export async function fetchNSRSecureWithCookie(data: SecureConfig & { path: string }): Promise<FetchDetail> {
+  const url = new URL(data.path, `https://${data.school}-secure.nnn.ed.jp`);
+  const response = await fetch(url.href, { headers: { Cookie: `EESID=${data.eesid}` } });
 
-interface FetchFailedDetail extends BaseFetchDetail {
-    success: false
-    data: {
-        status: number
+  if (response.redirected) {
+    const finalUrl = new URL(response.url);
+    if (finalUrl.origin !== url.origin || !finalUrl.pathname.startsWith("/mypage/schooling/")) {
+      await response.body?.cancel();
+      return { url: url.href, success: false, data: { status: 401 } };
     }
+  }
+
+  if (!response.ok) {
+    await response.body?.cancel();
+    return { url: url.href, success: false, data: { status: response.status } };
+  }
+
+  return { url: response.url || url.href, success: true, data: await response.text() };
 }
 
-type FetchDetail = FetchSuccessDetail | FetchFailedDetail;
-
-
-
-export async function fetchNSRSecureWithCookie(data: Config & {
-    path: string
-}): Promise<FetchDetail> {
-    const url = `https://${data.school}-secure.nnn.ed.jp${data.path}`;
-    const request = await fetch(url, {
-        headers: {
-            'Cookie': `EESID=${data.eesid}`
-        }
-    })
-    if (request.ok) {
-        const data = await request.text()
-        return {
-            url,
-            success: true,
-            data
-        }
-    } else {
-        console.log('------')
-        console.log('url: ' + request.url)
-        console.log('status: ' + request.status)
-        console.log('body:' + await request.text())
-        return {
-            url,
-            success: false,
-            data: {
-                status: request.status
-            }
-        }
+export async function deduplicateSchooling(cards: CardData[]): Promise<CardData[]> {
+  const seenUids = new Set<string>();
+  for (const card of cards) {
+    for (const schedule of card.schedules) {
+      const uniqueItems: typeof schedule.items = [];
+      for (const item of schedule.items) {
+        const uid = await generateUid(card.venue, item.startAt);
+        if (seenUids.has(uid)) continue;
+        seenUids.add(uid);
+        uniqueItems.push(item);
+      }
+      schedule.items = uniqueItems;
     }
+    card.schedules = card.schedules.filter(({ items }) => items.length > 0);
+  }
+  return cards.filter(({ schedules }) => schedules.length > 0);
 }
 
-async function getTargetUrls(config: Config): Promise<string[]> {
-    const scListPage = await fetchNSRSecureWithCookie({
-        path: '/mypage/schooling/top',
-        school: config.school,
-        eesid: config.eesid
-    })
-    if (scListPage.success) {
-        const urls = listSchoolingUrls(scListPage.data, scListPage.url)
-        return urls
-    }
-    return []
-}
+export async function fetchSchoolingData(
+  config: SecureConfig,
+  store?: SchoolingStore,
+  now = new Date(),
+): Promise<CardData[]> {
+  const list = await fetchNSRSecureWithCookie({ ...config, path: "/mypage/schooling/top" });
+  if (!list.success) throw new SchoolingRequestError(list.data.status);
 
-async function fetchSchoolingDetail(url: string, config: Config) {
-    const parsedUrl = new URL(url);
-    const fullPathWithQuery = parsedUrl.pathname + parsedUrl.search;
+  const urls = listSchoolingUrls(list.data, list.url, now, store ? 1 : 0);
+  const cards: CardData[] = [];
+  for (const url of urls) {
+    const detailUrl = new URL(url);
+    // listSchoolingUrls only returns detail links with a numeric entryId.
+    const entryId = detailUrl.searchParams.get("entryId")!;
+    if (store?.hasSchooling(config.school, entryId)) continue;
 
-    const schoolingDetail = await fetchNSRSecureWithCookie({
-        path: fullPathWithQuery,
-        school: config.school,
-        eesid: config.eesid
-    })
-    if (schoolingDetail.success) {
-        const parsed = parseScheduleCards(schoolingDetail.data);
-        return parsed
-    }
-
-    return null
-}
-
-export async function fetchSchoolingData(config: Config): Promise<CardData[]> {
-    const urls = await getTargetUrls(config);
-    const seenUids = new Set<string>();
-    const cards: CardData[] = [];
-
-    for (const url of urls) {
-        const detailCards = await fetchSchoolingDetail(url, config);
-        for (const card of detailCards ?? []) {
-            for (const schedule of card.schedules) {
-                const uniqueItems: typeof schedule.items = [];
-                for (const item of schedule.items) {
-                    const uid = await generateUid(card.venue, item.startAt);
-                    if (seenUids.has(uid)) continue;
-
-                    seenUids.add(uid);
-                    uniqueItems.push(item);
-                }
-                schedule.items = uniqueItems;
-            }
-
-            card.schedules = card.schedules.filter(({ items }) => items.length > 0);
-            if (card.schedules.length > 0) cards.push(card);
-        }
+    let detailCards: CardData[];
+    try {
+      const detail = await fetchNSRSecureWithCookie({
+        ...config,
+        path: detailUrl.pathname + detailUrl.search,
+      });
+      if (!detail.success) {
+        console.warn(`スクーリング詳細 ${entryId} の取得に失敗しました (HTTP ${detail.data.status})`);
+        continue;
+      }
+      detailCards = parseScheduleCards(detail.data);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.warn(`スクーリング詳細 ${entryId}: ${message}`);
+      continue;
     }
 
-    return cards;
+    if (!detailCards.some(({ schedules }) => schedules.some(({ items }) => items.length > 0))) continue;
+    if (store) store.saveSchooling(config.school, entryId, detailCards);
+    else cards.push(...detailCards);
+  }
+
+  return deduplicateSchooling(store?.readSchooling(config.school, now) ?? cards);
 }

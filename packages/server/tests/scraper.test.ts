@@ -1,13 +1,17 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, test, vi } from "vitest";
 import { fetchSchoolingData } from "../src/secure/scraper";
+import { SchoolingStore } from "../src/store";
 
-function card(venue: string, rows: [string, string][]) {
+function card(venue: string, rows: [string, string][], date = "2026/11/30") {
   return `
     <section class="card-body">
-      <b class="bold-dark">実施期間</b><span>2026/11/30〜2026/12/1</span>
+      <b class="bold-dark">実施期間</b><span>${date}〜${date}</span>
       <b class="bold-dark">会場／住所</b><span>${venue}</span>
       <table class="time-table">
-        <caption>11/30</caption>
+        <caption>${date.slice(5)}</caption>
         ${rows.map(([time, subject]) => `<tr><td>${time}</td><td>${subject}</td><td>1</td></tr>`).join("")}
       </table>
     </section>`;
@@ -42,6 +46,72 @@ test("複数の詳細ページから同じUIDの授業を除く", async () => {
       ["東京", [["英語"]]],
       ["大阪キャンパス", [["理科"]]],
     ]);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test("再起動後は取得済みの詳細を再利用し、未掲載の詳細だけを再取得する", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "nnn-ical-"));
+  const dbPath = join(directory, "state.sqlite");
+  const top = `<main id="main"><div class="d-grid gap-4 pb-4">
+    <div class="row"><h2>2026年度一年次</h2></div>
+    <a href="/mypage/schooling/detail?entryId=1">詳細1</a>
+    <a href="/mypage/schooling/detail?entryId=2">詳細2</a>
+  </div></main>`;
+  const request = vi.fn()
+    .mockResolvedValueOnce(new Response(top))
+    .mockResolvedValueOnce(new Response(card("東京", [["9:00〜10:00", "数学"]])))
+    .mockResolvedValueOnce(new Response('<div data-entry-descriptions>未掲載</div>'))
+    .mockResolvedValueOnce(new Response(top))
+    .mockResolvedValueOnce(new Response(card("大阪", [["9:00〜10:00", "理科"]])));
+  const config = { school: "s", eesid: "test" } as const;
+  const now = new Date("2026-11-30T00:00:00+09:00");
+  vi.stubGlobal("fetch", request);
+
+  try {
+    {
+      using store = new SchoolingStore(dbPath);
+      const first = await fetchSchoolingData(config, store, now);
+      expect(first.map(({ venue }) => venue)).toEqual(["東京"]);
+    }
+    using store = new SchoolingStore(dbPath);
+    const second = await fetchSchoolingData(config, store, now);
+    expect(second.map(({ venue }) => venue)).toEqual(["東京", "大阪"]);
+    expect(second[0].schedules[0].items[0].startAt).toEqual(new Date(2026, 10, 30, 9));
+    expect(request.mock.calls.slice(3).map(([url]) => new URL(url).searchParams.get("entryId")))
+      .toEqual([null, "2"]);
+  } finally {
+    vi.unstubAllGlobals();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("東京の日付で1年前を境に履歴を削除し、詳細の取得済み状態を維持する", async () => {
+  using store = new SchoolingStore(":memory:");
+  const top = `<main id="main"><div class="d-grid gap-4 pb-4">
+    <div class="row"><h2>2026年度一年次</h2></div>
+    <a href="/mypage/schooling/detail?entryId=1">詳細1</a>
+  </div></main>`;
+  const detail = card("東京", [["9:00〜10:00", "数学"]], "2026/4/1")
+    + card("大阪", [["9:00〜10:00", "理科"]], "2026/4/2");
+  const request = vi.fn()
+    .mockResolvedValueOnce(new Response(top))
+    .mockResolvedValueOnce(new Response(detail))
+    .mockResolvedValueOnce(new Response(top.replace("2026年度", "2025年度")));
+  vi.stubGlobal("fetch", request);
+  const config = { school: "s", eesid: "test" } as const;
+
+  try {
+    const firstRun = new Date("2027-04-01T00:00:00+09:00");
+    const initial = await fetchSchoolingData(config, store, firstRun);
+    expect(initial.map(({ venue }) => venue)).toEqual(["東京", "大阪"]);
+    const result = await fetchSchoolingData(config, store, new Date("2027-04-01T15:00:00Z"));
+    expect(result.map(({ venue }) => venue)).toEqual(["大阪"]);
+    expect(store.hasSchooling("s", "1")).toBe(true);
+    expect(store.readSchooling("s", firstRun)?.map(({ venue }) => venue))
+      .toEqual(["大阪"]);
+    expect(request).toHaveBeenCalledTimes(3);
   } finally {
     vi.unstubAllGlobals();
   }

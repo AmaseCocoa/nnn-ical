@@ -6,7 +6,12 @@ const japanYearMonth = new Intl.DateTimeFormat("ja-JP", {
   month: "numeric",
 });
 
-export function listSchoolingUrls(html: string, pageUrl: string, fetchedAt = new Date()): string[] {
+export function listSchoolingUrls(
+  html: string,
+  pageUrl: string,
+  fetchedAt = new Date(),
+  schoolYearsBack = 0,
+): string[] {
   const page = new URL(pageUrl);
   const dateParts = japanYearMonth.formatToParts(fetchedAt);
   const year = Number(dateParts.find(({ type }) => type === "year")?.value);
@@ -19,7 +24,7 @@ export function listSchoolingUrls(html: string, pageUrl: string, fetchedAt = new
     const $section = $(section);
     const heading = $section.children(".row").find("h2, h4").first().text().trim();
     const sectionYear = heading.match(/^(\d{4})\s*年度/);
-    if (!sectionYear || Number(sectionYear[1]) < schoolYear) {
+    if (!sectionYear || Number(sectionYear[1]) < schoolYear - schoolYearsBack) {
       continue;
     }
 

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { parseScheduleCards } from "../src/index.js";
+import { parseScheduleCards } from "../src/secure/parse";
 
 test("カードの情報を保持し、日付と時刻の順に並べる", () => {
   const html = `
