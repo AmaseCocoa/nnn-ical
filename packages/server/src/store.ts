@@ -29,6 +29,10 @@ export class SchoolingStore {
           cards TEXT NOT NULL,
           PRIMARY KEY (school, entry_id)
         ) STRICT;
+        CREATE TABLE IF NOT EXISTS schooling_calendar (
+          school TEXT PRIMARY KEY,
+          ics TEXT NOT NULL
+        ) STRICT;
       `);
     } catch (error) {
       this.db.close();
@@ -51,6 +55,20 @@ export class SchoolingStore {
       INSERT INTO secure_session (school, eesid, expires_at) VALUES (?, ?, ?)
       ON CONFLICT (school) DO UPDATE SET eesid = excluded.eesid, expires_at = excluded.expires_at
     `).run(school, session.eesid, session.expiresAt);
+  }
+
+  readCalendar(school: School): string | undefined {
+    const row = this.db.prepare(`
+      SELECT ics FROM schooling_calendar WHERE school = ?
+    `).get(school) as { ics: string } | undefined;
+    return row?.ics;
+  }
+
+  saveCalendar(school: School, ics: string) {
+    this.db.prepare(`
+      INSERT INTO schooling_calendar (school, ics) VALUES (?, ?)
+      ON CONFLICT (school) DO UPDATE SET ics = excluded.ics
+    `).run(school, ics);
   }
 
   hasSchooling(school: School, entryId: string): boolean {
