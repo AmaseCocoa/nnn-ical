@@ -27,14 +27,16 @@ jobs:
       - uses: pnpm/setup@v2
         with:
          version: 12.4.1
-         
+
       - name: Build UserScript
-        run: pnpm run build
+        run: |
+          cd packages/browser
+          pnpm run build
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v5
         with:
-          path: './dist'
+          path: 'packages/browser/dist'
 
       - name: Deploy to GitHub Pages
         id: deployment
