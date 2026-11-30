@@ -8,7 +8,7 @@ const banner = `// ==UserScript==
 // @supportURL   ${packageJson.bugs.url}
 // @updateURL    https://amasecocoa.github.io/nnn-ical/script.user.js
 // @downloadURL  https://amasecocoa.github.io/nnn-ical/script.user.js
-// @version      ${packageJson.version}
+// @version      ${process.env.USERSCRIPT_VERSION ?? packageJson.version}
 // @description  ${packageJson.description}
 // @author       ${packageJson.author}
 // @run-at       context-menu
