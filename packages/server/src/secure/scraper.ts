@@ -13,10 +13,11 @@ interface FetchFailedDetail extends FetchDetail {
 }
 
 async function fetchNSRSecureWithCookie(data: {
+    path: string
     school: 'n' | 's' | 'r',
     EESID: string
 }): Promise<FetchSuccessDetail | FetchFailedDetail> {
-    const request = await fetch(`https://${data.school}-secure.nnn.ed.jp/mypage/schooling/top`, {
+    const request = await fetch(`https://${data.school}-secure.nnn.ed.jp${data.path}`, {
         headers: {
             'Cookie': `EESID=${data.EESID}`
         }
