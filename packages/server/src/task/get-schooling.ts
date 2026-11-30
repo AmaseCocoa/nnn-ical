@@ -6,7 +6,7 @@ import { toIcs } from 'shared';
 export async function fetchSchoolingTask() {
   const result = await fetchSchoolingData({
     school: 's',
-    eesid: 'ff7bd9d87f0e41bca35690f86f6a3656'
+    eesid: ''
   });
 
   const ics = await toIcs(result);
