@@ -20,7 +20,7 @@ EESID、有効期限、時間割、生成した ICS は作業ディレクトリ�
 
 ## Docker
 
-[リポジトリの README](../../README.md#docker-compose-で起動) の手順で、サーバーと Chromium を Docker Compose で起動します。Compose は Chromium の起動を待ってからサーバーを起動します。サンドボックスを使うための `SYS_ADMIN` は Chromium コンテナに付与します。
+[リポジトリの README](../../README.md#docker-compose-で起動) の手順で、サーバーと Chromium を Docker Compose で起動します。Compose は Chromium の起動を待ってからサーバーを起動します。Chromium コンテナは `--no-sandbox` 付きで起動します。
 
 サーバーが接続する DevTools の HTTP URL は `CHROMIUM_URL` で指定します。Compose では `http://chromium:9222` を設定しています。ローカルの Node.js で実行する場合は `CHROMIUM_URL` を省略すると Puppeteer がブラウザーを起動します。
 

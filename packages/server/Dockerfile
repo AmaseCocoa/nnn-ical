@@ -18,7 +18,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends chromium ca-cer
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system app && useradd --system --gid app --create-home app
 USER app
-CMD ["sh", "-c", "socat TCP-LISTEN:9222,reuseaddr,fork TCP:127.0.0.1:9223 & exec chromium --headless --remote-debugging-port=9223 --user-data-dir=/tmp/chromium"]
+CMD ["sh", "-c", "socat TCP-LISTEN:9222,reuseaddr,fork TCP:127.0.0.1:9223 & exec chromium --headless --no-sandbox --remote-debugging-port=9223 --user-data-dir=/tmp/chromium"]
 
 FROM node:26-bookworm-slim AS server
 ENV NODE_ENV=production

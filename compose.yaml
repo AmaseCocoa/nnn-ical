@@ -28,8 +28,6 @@ services:
       dockerfile: packages/server/Dockerfile
       target: chromium
     init: true
-    cap_add:
-      - SYS_ADMIN
     shm_size: 256m
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:9222/json/version').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
