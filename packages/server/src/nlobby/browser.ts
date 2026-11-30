@@ -1,11 +1,24 @@
+import { lookup } from "node:dns/promises";
 import puppeteer from "puppeteer";
+
+async function connectBrowser(endpoint: string) {
+  const url = new URL(endpoint);
+  // Chromium's DevTools endpoint accepts an IP address or localhost in the Host header.
+  const { address, family } = await lookup(url.hostname.replace(/^\[|\]$/g, ""));
+  url.hostname = family === 6 ? `[${address}]` : address;
+  return puppeteer.connect({ browserURL: url.href });
+}
 
 export async function getEESID(data: {
     school: string,
     nextAuthSession: string
 }): Promise<{ eesid: string; expires: Temporal.ZonedDateTime | null }> {
-  await using browser = await puppeteer.launch({ headless: true });
-  const page = await browser.newPage();
+  const endpoint = process.env.CHROMIUM_URL;
+  await using browser = endpoint
+    ? await connectBrowser(endpoint)
+    : await puppeteer.launch({ headless: true });
+  await using context = await browser.createBrowserContext();
+  const page = await context.newPage();
 
   const initialCookies = [
     {
@@ -18,7 +31,7 @@ export async function getEESID(data: {
     },
   ];
 
-  await browser.setCookie(...initialCookies);
+  await context.setCookie(...initialCookies);
 
   let eesid = '';
   let expiresTemporal: Temporal.ZonedDateTime | null = null;

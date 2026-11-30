@@ -20,22 +20,8 @@ EESID、有効期限、時間割、生成した ICS は作業ディレクトリ�
 
 ## Docker
 
-リポジトリのルートでイメージをビルドします。
+[リポジトリの README](../../README.md#docker-compose-で起動) の手順で、サーバーと Chromium を Docker Compose で起動します。Compose は Chromium の起動を待ってからサーバーを起動します。サンドボックスを使うための `SYS_ADMIN` は Chromium コンテナに付与します。
 
-```sh
-docker build -f packages/server/Dockerfile -t nnn-ical-server .
-```
+サーバーが接続する DevTools の HTTP URL は `CHROMIUM_URL` で指定します。Compose では `http://chromium:9222` を設定しています。ローカルの Node.js で実行する場合は `CHROMIUM_URL` を省略すると Puppeteer がブラウザーを起動します。
 
-`config.json` を `/app/config.json` に読み取り専用で渡し、`DATA_DIR` を永続ボリュームへ割り当てて起動します。`SECRET` は環境変数で指定してください。
-
-```sh
-docker run -d --name nnn-ical-server \\
-  -p 8787:8787 \\
-  -e SECRET='配信URLの秘密値' \\
-  -e NLOBBY_SESSION='N Lobbyのセッション値' \\
-  -v "$PWD/config.json:/app/config.json:ro" \\
-  -v nnn-ical-data:/data \\
-  nnn-ical-server
-```
-
-`NLOBBY_SESSION` は有効な EESID がデータベースに保存済みであれば省略できます。
+設定ファイルの場所を変える場合は `CONFIG_PATH`、公開ポートを変える場合は `HOST_PORT` を設定します。
