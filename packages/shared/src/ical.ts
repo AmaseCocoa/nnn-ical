@@ -1,4 +1,4 @@
-import type { CardData } from "./extract.js";
+import type { CardData } from "./types.js";
 
 import { campus } from "./campus.js";
 
@@ -6,7 +6,6 @@ function pad2(n: number): string {
   return n < 10 ? `0${n}` : `${n}`;
 }
 
-/** Date -> local `YYYYMMDDTHHMMSS` */
 function formatDateLocal(date: Date): string {
   return (
     `${date.getFullYear()}${pad2(date.getMonth() + 1)}${pad2(date.getDate())}` +
@@ -14,7 +13,6 @@ function formatDateLocal(date: Date): string {
   );
 }
 
-/** Date -> UTC `YYYYMMDDTHHMMSSZ` */
 function formatDateUtc(date: Date): string {
   return (
     `${date.getUTCFullYear()}${pad2(date.getUTCMonth() + 1)}${pad2(date.getUTCDate())}` +
@@ -22,7 +20,6 @@ function formatDateUtc(date: Date): string {
   );
 }
 
-/** RFC 5545 3.3.11 TEXT のエスケープ */
 function escapeText(value: string): string {
   return value
     .replace(/\\/g, "\\\\")
@@ -31,12 +28,8 @@ function escapeText(value: string): string {
     .replace(/,/g, "\\,");
 }
 
-/**
-- RFC 5545 3.1 に基づく折り返し UTF-8 バイト長で数える
- */
 function foldLine(line: string): string {
   if (typeof TextEncoder === "undefined") {
-    // フォールバック: 75文字で分割
     const out: string[] = [];
     let cur = "";
     for (const ch of line) {
@@ -73,7 +66,7 @@ function venueKey(venue: string): string {
   return text.trimEnd();
 }
 
-async function generateUid(venue: string, startAt: Date): Promise<string> {
+export async function generateUid(venue: string, startAt: Date): Promise<string> {
   const key = venueKey(venue);
   const datePart = `${startAt.getFullYear()}${pad2(startAt.getMonth() + 1)}${pad2(startAt.getDate())}`;
   const timePart = `${pad2(startAt.getHours())}${pad2(startAt.getMinutes())}${pad2(startAt.getSeconds())}`;

@@ -1,5 +1,4 @@
-import { extractScheduleCards } from "./extract.js";
-import { toIcs } from "./ical.js";
+import { extractScheduleCards, toIcs } from "shared";
 
 (async function () {
   "use strict";
