@@ -4,9 +4,11 @@ import { deduplicateSchooling, fetchSchoolingData, SchoolingRequestError } from 
 import type { SchoolingStore } from "../store";
 import { toIcs } from "shared";
 
-async function renewSession(config: Config, store: SchoolingStore): Promise<string> {
+type SchoolingConfig = Pick<Config, "school" | "nextAuthSession">;
+
+async function renewSession(config: SchoolingConfig, store: SchoolingStore): Promise<string> {
   if (!config.nextAuthSession) {
-    throw new Error("EESID を取得するには config.json の nextAuthSession が必要です");
+    throw new Error("EESID を取得するには環境変数 NLOBBY_SESSION が必要です");
   }
 
   const { eesid, expires } = await getEESID({
@@ -22,7 +24,7 @@ async function renewSession(config: Config, store: SchoolingStore): Promise<stri
   return eesid;
 }
 
-export async function fetchSchoolingTask(config: Config, store: SchoolingStore): Promise<string> {
+export async function fetchSchoolingTask(config: SchoolingConfig, store: SchoolingStore): Promise<string> {
   const now = new Date();
   const cached = store.readSession(config.school);
   try {

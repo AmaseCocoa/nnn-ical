@@ -37,7 +37,8 @@
     "hono": "^4.13.23",
     "node-cron": "^4.6.0",
     "puppeteer": "^25.19.0",
-    "shared": "workspace:*"
+    "shared": "workspace:*",
+    "valibot": "^1.5.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.5",

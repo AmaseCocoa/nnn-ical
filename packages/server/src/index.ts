@@ -27,7 +27,7 @@ await refreshCalendar();
 
 app.get("/nnn-cal.ics", async (ctx) => {
   const secret = ctx.req.query("s");
-  if (secret === "test") {
+  if (secret === config.secret) {
     try {
       const ics = await readFile(calendarPath, "utf8");
       return ctx.text(ics, 200, { "Content-Type": "text/calendar; charset=utf-8" });
