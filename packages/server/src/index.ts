@@ -21,12 +21,15 @@ async function refreshCalendar() {
 
 await refreshCalendar();
 
-app.get("/nnn-cal.ics", (ctx) => {
+app.get("/nnn-ical.ics", (ctx) => {
   if (ctx.req.query("s") !== config.secret) return ctx.notFound();
 
   const ics = store.readCalendar(config.school);
   if (ics === undefined) return ctx.notFound();
-  return ctx.text(ics, 200, { "Content-Type": "text/calendar; charset=utf-8" });
+  return ctx.text(ics, 200, {
+    "Content-Type": "text/calendar; charset=utf-8",
+    "Cache-Control": "private, max-age=600",
+  });
 });
 
 cron.schedule("0 3 * * *", refreshCalendar, { noOverlap: true });
