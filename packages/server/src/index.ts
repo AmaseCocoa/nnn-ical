@@ -1,13 +1,17 @@
 import { Hono } from "hono";
 import { serve } from "@hono/node-server";
 import cron from "node-cron";
+import { mkdirSync } from "node:fs";
+import { resolve } from "node:path";
 import { readConfig } from "./config";
 import { SchoolingStore } from "./store";
 import { fetchSchoolingTask } from "./task/get-schooling";
 
 const app = new Hono();
 const config = await readConfig();
-const store = new SchoolingStore("./state.sqlite");
+const dataDir = resolve(process.env.DATA_DIR ?? ".");
+mkdirSync(dataDir, { recursive: true });
+const store = new SchoolingStore(resolve(dataDir, "state.sqlite"));
 
 async function refreshCalendar() {
   try {
@@ -36,5 +40,5 @@ cron.schedule("0 3 * * *", refreshCalendar, { noOverlap: true });
 
 serve({
   fetch: app.fetch,
-  port: 8787,
+  port: Number(process.env.PORT ?? 8787),
 });
