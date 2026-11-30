@@ -1,134 +1,90 @@
-import * as fs from "node:fs/promises";
-import * as cheerio from "cheerio";
-import type { DailySchedule, ScheduleItem } from "shared";
+import { load } from "cheerio";
+import type { CardData, DailySchedule, ScheduleItem } from "shared";
 
-async function parseLocalFile() {
-  try {
-    // 1. 特定のファイルをUTF-8テキストとして読み込む
-    const html = await fs.readFile("./output2.html", "utf-8");
+export function parseScheduleCards(html: string): CardData[] {
+  const $ = load(html);
+  // ブラウザーの DOM では template.content は要素の子孫に含まれない。
+  $("template").filter((_, element) => element.namespace === "http://www.w3.org/1999/xhtml").empty();
 
-    // 2. CheerioにHTMLを読み込ませる
-    const $ = cheerio.load(html);
+  const description = $("[data-entry-descriptions]").first().text().trim();
+  if (description.includes("未掲載") || description.includes("準備中")) {
+    throw new Error("スケジュールはまだ未掲載です");
+  }
 
-    const descriptionDiv = $("[data-entry-descriptions]").text();
-    if (descriptionDiv) {
-      const text = descriptionDiv.trim() || "";
-      if (text.includes("未掲載") || text.includes("準備中")) {
-        throw new Error(`スケジュールはまだ未掲載です`);
-      }
+  const cards: CardData[] = [];
+  for (const card of $(".card-body").toArray()) {
+    const $card = $(card);
+    const labels = $card.find(".bold-dark");
+    if (!labels.first().text().includes("実施期間")) {
+      continue;
     }
 
-    const cards = $(".card-body").children().toArray();
-    const result: DailySchedule[] = [];
+    const periodText = $card.find("span").first().text().trim();
+    const dates = periodText.match(/\d{4}\/\d{1,2}\/\d{1,2}/g);
+    if (!dates || dates.length < 2) {
+      throw new Error(`実施期間の日付パースに失敗しました: ${periodText}`);
+    }
 
-    cards.forEach((card) => {
-      const $child = $(card);
+    const start = new Date(dates[0]);
+    const end = new Date(dates[1]);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+      throw new Error(`無効な実施期間 Date オブジェクトです: ${periodText}`);
+    }
 
-      const label = $child.find(".bold-dark");
-      if (label && label.text()?.includes("実施期間")) {
-        const periodSpan = $child.find("span");
-        const periodText = periodSpan.text().trim() || "";
-        const dateMatches = periodText.match(/\d{4}\/\d{1,2}\/\d{1,2}/g);
+    const year = start.getFullYear();
+    const venueLabel = labels.toArray().find((label) =>
+      $(label).text().includes("会場／住所"),
+    );
+    const venue = $(venueLabel).next().text().trim();
 
-        if (!dateMatches || dateMatches.length < 2) {
-          throw new Error(`実施期間の日付パースに失敗しました: ${periodText}`);
-        }
-
-        const startDate = new Date(dateMatches[0]);
-        const endDate = new Date(dateMatches[1]);
-
-        if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) {
-          throw new Error(
-            `無効な実施期間 Date オブジェクトです: ${periodText}`,
-          );
-        }
-
-        const year: number = startDate.getFullYear();
-
-        const boldElements = Array.from($child.find(".bold-dark"));
-        const venueLabel = boldElements.find((el) =>
-          $(el).text().includes("会場／住所"),
-        );
-        const venueText = $(venueLabel).next().text().trim() || "";
-        const tables = $child.find(".time-table");
-
-        const dailySchedules: DailySchedule[] = tables
-          .toArray()
-          .map((table) => {
-            const $table = $(table);
-
-            const dateCaption = $table.find("caption").text().trim() || "";
-
-            const dateMatch = dateCaption.match(/(\d{1,2})\/(\d{1,2})/);
-            if (!dateMatch) {
-              throw new Error(
-                `caption からの日付取得に失敗しました: ${dateCaption}`,
-              );
-            }
-
-            const month = parseInt(dateMatch[1], 10);
-            const day = parseInt(dateMatch[2], 10);
-            const scheduleDate = new Date(year, month - 1, day);
-
-            if (isNaN(scheduleDate.getTime())) {
-              throw new Error(
-                `DailySchedule の Date 作成に失敗しました: ${year}/${month}/${day}`,
-              );
-            }
-
-            const scheduleRows = $table.find("tbody tr");
-            const rows: ScheduleItem[] = Array.from(scheduleRows).map((row) => {
-              const $row = $(row);
-              const cols = $row.find("td");
-              const timeRangeText = $(cols[0]).text().trim() || "";
-              const [startTimeStr, endTimeStr] = timeRangeText.split("〜");
-
-              const buildDateTime = (timeStr: string | undefined): Date => {
-                if (!timeStr) {
-                  throw new Error(`時刻文字列が存在しません: ${timeRangeText}`);
-                }
-                const [hours, minutes] = timeStr.split(":").map(Number);
-                const parsedDate = new Date(
-                  year,
-                  month - 1,
-                  day,
-                  hours,
-                  minutes,
-                );
-
-                if (isNaN(parsedDate.getTime())) {
-                  throw new Error(
-                    `ScheduleItem の Date 作成に失敗しました: ${timeStr}`,
-                  );
-                }
-                return parsedDate;
-              };
-
-              return {
-                startAt: buildDateTime(startTimeStr),
-                endAt: buildDateTime(endTimeStr),
-                subject: $(cols[1]).text().trim() || "",
-                location: $(cols[2]).text().trim() || "",
-              };
-            });
-
-            rows.sort((a, b) => a.startAt.getTime() - b.startAt.getTime());
-
-            return {
-              date: scheduleDate,
-              dateCaption: dateCaption,
-              month: month,
-              day: day,
-              items: rows,
-            };
-          });
-        result.push(...dailySchedules);
+    const schedules: DailySchedule[] = $card.find(".time-table").toArray().map((table) => {
+      const $table = $(table);
+      const dateCaption = $table.find("caption").first().text().trim();
+      const dateMatch = dateCaption.match(/(\d{1,2})\/(\d{1,2})/);
+      if (!dateMatch) {
+        throw new Error(`caption からの日付取得に失敗しました: ${dateCaption}`);
       }
-    });
-    return result;
-  } catch (error) {
-    console.error("ファイルの読み込みまたは解析に失敗しました:", error);
-  }
-}
 
-parseLocalFile();
+      const month = Number(dateMatch[1]);
+      const day = Number(dateMatch[2]);
+      const date = new Date(year, month - 1, day);
+      if (Number.isNaN(date.getTime())) {
+        throw new Error(`DailySchedule の Date 作成に失敗しました: ${year}/${month}/${day}`);
+      }
+
+      const items: ScheduleItem[] = $table.find("tbody tr").toArray().map((row) => {
+        const cells = $(row).find("td");
+        const timeRange = cells.eq(0).text().trim();
+        const [startTime, endTime] = timeRange.split("〜");
+
+        const buildDateTime = (time: string | undefined): Date => {
+          if (!time) {
+            throw new Error(`時刻文字列が存在しません: ${timeRange}`);
+          }
+
+          const [hours, minutes] = time.split(":").map(Number);
+          const dateTime = new Date(year, month - 1, day, hours, minutes);
+          if (Number.isNaN(dateTime.getTime())) {
+            throw new Error(`ScheduleItem の Date 作成に失敗しました: ${time}`);
+          }
+          return dateTime;
+        };
+
+        return {
+          startAt: buildDateTime(startTime),
+          endAt: buildDateTime(endTime),
+          subject: cells.eq(1).text().trim(),
+          location: cells.eq(2).text().trim(),
+        };
+      });
+
+      items.sort((a, b) => a.startAt.getTime() - b.startAt.getTime());
+      return { date, dateCaption, month, day, items };
+    });
+
+    schedules.sort((a, b) => a.date.getTime() - b.date.getTime());
+    cards.push({ year, venue, period: { start, end }, schedules });
+  }
+
+  return cards;
+}
