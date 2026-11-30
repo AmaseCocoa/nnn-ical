@@ -86,19 +86,30 @@ async function fetchSchoolingDetail(url: string, config: Config) {
     return null
 }
 
-export async function fetchSchoolingData(config: Config) {
-    const urls = await getTargetUrls({
-        school: config.school,
-        eesid: config.eesid
-    });
+export async function fetchSchoolingData(config: Config): Promise<CardData[]> {
+    const urls = await getTargetUrls(config);
+    const seenUids = new Set<string>();
+    const cards: CardData[] = [];
 
-    const scMap: Map<string, CardData> = new Map();
     for (const url of urls) {
-        const sc = await fetchSchoolingDetail(url, config);
-        if (sc) {
-            
+        const detailCards = await fetchSchoolingDetail(url, config);
+        for (const card of detailCards ?? []) {
+            for (const schedule of card.schedules) {
+                const uniqueItems: typeof schedule.items = [];
+                for (const item of schedule.items) {
+                    const uid = await generateUid(card.venue, item.startAt);
+                    if (seenUids.has(uid)) continue;
+
+                    seenUids.add(uid);
+                    uniqueItems.push(item);
+                }
+                schedule.items = uniqueItems;
+            }
+
+            card.schedules = card.schedules.filter(({ items }) => items.length > 0);
+            if (card.schedules.length > 0) cards.push(card);
         }
     }
 
-    return scList
+    return cards;
 }
