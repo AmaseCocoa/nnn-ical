@@ -1,0 +1,7 @@
+**/node_modules
+**/dist
+**/.env*
+**/.test.env
+packages/server/state.sqlite*
+packages/server/config.json
+.git

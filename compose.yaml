@@ -1,0 +1,41 @@
+services:
+  server:
+    build:
+      context: .
+      dockerfile: packages/server/Dockerfile
+      target: server
+    depends_on:
+      chromium:
+        condition: service_healthy
+    environment:
+      SECRET: ${SECRET:?SECRET を設定してください}
+      NLOBBY_SESSION:
+      CHROMIUM_URL: http://chromium:9222
+    ports:
+      - "${HOST_PORT:-8787}:8787"
+    volumes:
+      - type: bind
+        source: ${CONFIG_PATH:-./config.json}
+        target: /app/config.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - nnn-ical-data:/data
+
+  chromium:
+    build:
+      context: .
+      dockerfile: packages/server/Dockerfile
+      target: chromium
+    init: true
+    cap_add:
+      - SYS_ADMIN
+    shm_size: 256m
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:9222/json/version').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+volumes:
+  nnn-ical-data:
