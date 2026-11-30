@@ -39,14 +39,3 @@ export function listSchoolingUrls(html: string, pageUrl: string, fetchedAt = new
   return [...urls];
 }
 
-if (import.meta.main) {
-  const [, , file, pageUrl] = process.argv;
-  if (!file || !pageUrl) {
-    console.error("Usage: node list-urls.ts <html-file> <page-url>");
-    process.exitCode = 1;
-  } else {
-    for (const url of listSchoolingUrls(readFileSync(file, "utf8"), pageUrl)) {
-      console.log(url);
-    }
-  }
-}

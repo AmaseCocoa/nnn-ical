@@ -3,7 +3,6 @@ import type { CardData, DailySchedule, ScheduleItem } from "shared";
 
 export function parseScheduleCards(html: string): CardData[] {
   const $ = load(html);
-  // ブラウザーの DOM では template.content は要素の子孫に含まれない。
   $("template").filter((_, element) => element.namespace === "http://www.w3.org/1999/xhtml").empty();
 
   const description = $("[data-entry-descriptions]").first().text().trim();
