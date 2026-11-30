@@ -30,10 +30,13 @@
   },
   "dependencies": {
     "cheerio": "^1.2.0",
+    "hono": "^4.13.23",
+    "node-cron": "^4.6.0",
     "shared": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^26.6.5",
+    "@types/node-cron": "^3.0.11",
     "bumpp": "^12.3.0",
     "tsdown": "^0.23.1",
     "typescript": "^7.0.2",

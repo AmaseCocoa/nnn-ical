@@ -1,6 +1,8 @@
+import type { Config } from "../config";
 import type { CardData } from "shared"
 import { listSchoolingUrls } from "./list-urls"
 import { parseScheduleCards } from "./parse"
+import { generateUid } from "../../../shared/src/ical";
 
 type BaseFetchDetail = {
     url: string
@@ -21,10 +23,10 @@ interface FetchFailedDetail extends BaseFetchDetail {
 
 type FetchDetail = FetchSuccessDetail | FetchFailedDetail;
 
-export async function fetchNSRSecureWithCookie(data: {
+
+
+export async function fetchNSRSecureWithCookie(data: Config & {
     path: string
-    school: 'n' | 's' | 'r',
-    eesid: string
 }): Promise<FetchDetail> {
     const url = `https://${data.school}-secure.nnn.ed.jp${data.path}`;
     const request = await fetch(url, {
@@ -40,6 +42,10 @@ export async function fetchNSRSecureWithCookie(data: {
             data
         }
     } else {
+        console.log('------')
+        console.log('url: ' + request.url)
+        console.log('status: ' + request.status)
+        console.log('body:' + await request.text())
         return {
             url,
             success: false,
@@ -50,13 +56,11 @@ export async function fetchNSRSecureWithCookie(data: {
     }
 }
 
-async function getTargetUrls(data: {
-    eesid: string
-}): Promise<string[]> {
+async function getTargetUrls(config: Config): Promise<string[]> {
     const scListPage = await fetchNSRSecureWithCookie({
         path: '/mypage/schooling/top',
-        school: 's',
-        eesid: ''
+        school: config.school,
+        eesid: config.eesid
     })
     if (scListPage.success) {
         const urls = listSchoolingUrls(scListPage.data, scListPage.url)
@@ -65,29 +69,34 @@ async function getTargetUrls(data: {
     return []
 }
 
-async function fetchSchoolingDetail(url: string) {
+async function fetchSchoolingDetail(url: string, config: Config) {
+    const parsedUrl = new URL(url);
+    const fullPathWithQuery = parsedUrl.pathname + parsedUrl.search;
+
     const schoolingDetail = await fetchNSRSecureWithCookie({
-        path: url,
-        school: 's',
-        eesid: ''
+        path: fullPathWithQuery,
+        school: config.school,
+        eesid: config.eesid
     })
     if (schoolingDetail.success) {
         const parsed = parseScheduleCards(schoolingDetail.data);
         return parsed
     }
+
     return null
 }
 
-export async function fetchSchoolingData() {
+export async function fetchSchoolingData(config: Config) {
     const urls = await getTargetUrls({
-        eesid: ''
+        school: config.school,
+        eesid: config.eesid
     });
 
-    const scList: CardData[] = [];
+    const scMap: Map<string, CardData> = new Map();
     for (const url of urls) {
-        const sc = await fetchSchoolingDetail(url);
+        const sc = await fetchSchoolingDetail(url, config);
         if (sc) {
-            scList.push(...sc)
+            
         }
     }
 

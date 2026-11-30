@@ -5,5 +5,8 @@ export default defineConfig({
     generator: 'tsgo',
   },
   exports: true,
+  deps: {
+    alwaysBundle: ['shared'],
+  },
   // ...config options
 })

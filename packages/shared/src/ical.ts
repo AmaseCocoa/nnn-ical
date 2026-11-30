@@ -66,7 +66,7 @@ function venueKey(venue: string): string {
   return text.trimEnd();
 }
 
-async function generateUid(venue: string, startAt: Date): Promise<string> {
+export async function generateUid(venue: string, startAt: Date): Promise<string> {
   const key = venueKey(venue);
   const datePart = `${startAt.getFullYear()}${pad2(startAt.getMonth() + 1)}${pad2(startAt.getDate())}`;
   const timePart = `${pad2(startAt.getHours())}${pad2(startAt.getMinutes())}${pad2(startAt.getSeconds())}`;

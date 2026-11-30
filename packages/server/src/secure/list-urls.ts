@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { load } from "cheerio";
 
 const japanYearMonth = new Intl.DateTimeFormat("ja-JP", {
